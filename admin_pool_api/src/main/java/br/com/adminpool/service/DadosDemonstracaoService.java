@@ -28,6 +28,7 @@ import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.core.annotation.Order;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
@@ -55,11 +56,12 @@ public class DadosDemonstracaoService implements ApplicationRunner {
     private final CobrancaRepository cobrancas;
     private final ItemCobrancaRepository itensCobranca;
     private final PasswordEncoder encoder;
+    private final JdbcTemplate jdbc;
 
     public DadosDemonstracaoService(UsuarioRepository usuarios, FuncionarioRepository funcionarios,
             ClienteRepository clientes, PiscinaRepository piscinas, ProdutoRepository produtos,
             PedidoProdutoRepository pedidos, CobrancaRepository cobrancas,
-            ItemCobrancaRepository itensCobranca, PasswordEncoder encoder) {
+            ItemCobrancaRepository itensCobranca, PasswordEncoder encoder, JdbcTemplate jdbc) {
         this.usuarios = usuarios;
         this.funcionarios = funcionarios;
         this.clientes = clientes;
@@ -69,11 +71,13 @@ public class DadosDemonstracaoService implements ApplicationRunner {
         this.cobrancas = cobrancas;
         this.itensCobranca = itensCobranca;
         this.encoder = encoder;
+        this.jdbc = jdbc;
     }
 
     @Override
     @Transactional
     public void run(ApplicationArguments args) {
+        limparBancoDemonstracao();
         prepararGestor();
         Funcionario colaborador1 = prepararColaborador1();
         Funcionario colaborador2 = prepararColaborador2();
@@ -94,18 +98,52 @@ public class DadosDemonstracaoService implements ApplicationRunner {
         }
     }
 
+    /**
+     * A demonstração tem uma base exclusiva. Reiniciá-la evita que cadastros
+     * reais ou exemplos antigos apareçam nas capturas do TCC.
+     */
+    private void limparBancoDemonstracao() {
+        jdbc.execute("""
+                TRUNCATE TABLE
+                    baixas_itens_cobranca,
+                    itens_cobranca,
+                    cobrancas_mensais,
+                    usos_cloro_emergencial,
+                    cloros_emergenciais,
+                    ordens_servico,
+                    pedidos_produto,
+                    roteiro_atendimentos,
+                    reembolsos_colaborador,
+                    vales_colaborador,
+                    registros_auditoria,
+                    piscinas,
+                    funcionarios,
+                    produtos,
+                    clientes,
+                    usuarios
+                RESTART IDENTITY CASCADE
+                """);
+    }
+
     private void prepararGestor() {
-        usuarios.findByLoginIgnoreCase("gestorMurilo").ifPresent(usuario -> {
-            usuario.setNome("Gestor");
-            usuario.setEmail("gestor@adminpool.local");
-            usuarios.save(usuario);
-        });
+        Usuario usuario = usuarios.findByLoginIgnoreCase("gestorMurilo").orElseGet(Usuario::new);
+        usuario.setNome("Gestor");
+        usuario.setEmail("gestor@adminpool.local");
+        usuario.setLogin("gestorMurilo");
+        usuario.setSenha(encoder.encode("demo123"));
+        usuario.setPerfil(Perfil.GESTOR);
+        usuario.setAtivo(true);
+        usuarios.save(usuario);
     }
 
     private Funcionario prepararColaborador1() {
-        Usuario usuario = usuarios.findByLoginIgnoreCase("funcionario1").orElseThrow();
+        Usuario usuario = usuarios.findByLoginIgnoreCase("funcionario1").orElseGet(Usuario::new);
         usuario.setNome("Colaborador 1");
         usuario.setEmail("colaborador1@adminpool.local");
+        usuario.setLogin("funcionario1");
+        usuario.setSenha(encoder.encode("demo123"));
+        usuario.setPerfil(Perfil.FUNCIONARIO);
+        usuario.setAtivo(true);
         usuarios.save(usuario);
         return funcionarios.findByUsuarioLoginIgnoreCase("funcionario1").orElseGet(() -> {
             Funcionario funcionario = new Funcionario();

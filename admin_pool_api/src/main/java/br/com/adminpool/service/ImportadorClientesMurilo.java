@@ -13,6 +13,7 @@ import br.com.adminpool.repository.ItemCobrancaRepository;
 import br.com.adminpool.repository.PiscinaRepository;
 import jakarta.transaction.Transactional;
 import org.springframework.boot.CommandLineRunner;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
@@ -20,6 +21,7 @@ import java.time.YearMonth;
 
 /** Importação única e idempotente da carteira do Murilo. */
 @Component
+@ConditionalOnProperty(name = "app.demo.seed", havingValue = "false", matchIfMissing = true)
 public class ImportadorClientesMurilo implements CommandLineRunner {
 
     private record Cadastro(String nome, String mensalidade, int vencimento) {}
