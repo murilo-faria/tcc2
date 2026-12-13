@@ -1924,58 +1924,6 @@ class _ListaClientesState extends State<_ListaClientes> {
                       ],
                       onChanged: (v) => setDialogState(() => responsavelId = v),
                     ),
-                    DropdownButtonFormField<String?>(
-                      initialValue: diaAtendimento,
-                      decoration: const InputDecoration(
-                        labelText: 'Dia de atendimento',
-                      ),
-                      items: const [
-                        DropdownMenuItem<String?>(
-                          value: null,
-                          child: Text('Definir depois'),
-                        ),
-                        DropdownMenuItem(
-                          value: 'Segunda e Quinta',
-                          child: Text('Segunda e quinta'),
-                        ),
-                        DropdownMenuItem(
-                          value: 'Terça e Sexta',
-                          child: Text('Terça e sexta'),
-                        ),
-                        DropdownMenuItem(
-                          value: 'Quarta e Sexta',
-                          child: Text('Quarta e sexta'),
-                        ),
-                        DropdownMenuItem(
-                          value: 'Quarta e Sábado',
-                          child: Text('Quarta e sábado'),
-                        ),
-                        DropdownMenuItem(
-                          value: 'Segunda',
-                          child: Text('Segunda'),
-                        ),
-                        DropdownMenuItem(value: 'Terça', child: Text('Terça')),
-                        DropdownMenuItem(
-                          value: 'Quarta',
-                          child: Text('Quarta'),
-                        ),
-                        DropdownMenuItem(
-                          value: 'Quinta',
-                          child: Text('Quinta'),
-                        ),
-                        DropdownMenuItem(value: 'Sexta', child: Text('Sexta')),
-                        DropdownMenuItem(
-                          value: 'Sábado',
-                          child: Text('Sábado'),
-                        ),
-                        DropdownMenuItem(
-                          value: 'Seg a Sábado',
-                          child: Text('Seg a sábado (natação)'),
-                        ),
-                      ],
-                      onChanged: (v) =>
-                          setDialogState(() => diaAtendimento = v),
-                    ),
                     const SizedBox(height: 18),
                     const Text(
                       'Cobrança',
@@ -2251,65 +2199,6 @@ class _ListaClientesState extends State<_ListaClientes> {
                                 ],
                                 onChanged: (valor) => setDialogState(
                                   () => piscina.responsavelId = valor,
-                                ),
-                              ),
-                              DropdownButtonFormField<String?>(
-                                value: piscina.diaAtendimento,
-                                decoration: const InputDecoration(
-                                  labelText: 'Dia de atendimento',
-                                ),
-                                items: const [
-                                  DropdownMenuItem<String?>(
-                                    value: null,
-                                    child: Text('Definir depois'),
-                                  ),
-                                  DropdownMenuItem(
-                                    value: 'Segunda e Quinta',
-                                    child: Text('Segunda e quinta'),
-                                  ),
-                                  DropdownMenuItem(
-                                    value: 'Terça e Sexta',
-                                    child: Text('Terça e sexta'),
-                                  ),
-                                  DropdownMenuItem(
-                                    value: 'Quarta e Sexta',
-                                    child: Text('Quarta e sexta'),
-                                  ),
-                                  DropdownMenuItem(
-                                    value: 'Quarta e Sábado',
-                                    child: Text('Quarta e sábado'),
-                                  ),
-                                  DropdownMenuItem(
-                                    value: 'Segunda',
-                                    child: Text('Segunda'),
-                                  ),
-                                  DropdownMenuItem(
-                                    value: 'Terça',
-                                    child: Text('Terça'),
-                                  ),
-                                  DropdownMenuItem(
-                                    value: 'Quarta',
-                                    child: Text('Quarta'),
-                                  ),
-                                  DropdownMenuItem(
-                                    value: 'Quinta',
-                                    child: Text('Quinta'),
-                                  ),
-                                  DropdownMenuItem(
-                                    value: 'Sexta',
-                                    child: Text('Sexta'),
-                                  ),
-                                  DropdownMenuItem(
-                                    value: 'Sábado',
-                                    child: Text('Sábado'),
-                                  ),
-                                  DropdownMenuItem(
-                                    value: 'Seg a Sábado',
-                                    child: Text('Seg a sábado (natação)'),
-                                  ),
-                                ],
-                                onChanged: (valor) => setDialogState(
-                                  () => piscina.diaAtendimento = valor,
                                 ),
                               ),
                               TextField(

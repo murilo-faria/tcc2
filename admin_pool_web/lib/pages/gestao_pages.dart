@@ -13,7 +13,7 @@ class _ResumoFuncionario extends StatelessWidget {
       _lista('/api/clientes'),
       _lista('/api/ordens-servico'),
       _lista('/api/pedidos-produto'),
-      _lista('/api/salarios'),
+      _lista('/api/salarios/meu'),
     ]),
     builder: (_, s) {
       final d = s.data ?? const [[], [], [], []];
@@ -46,8 +46,8 @@ class _ResumoFuncionario extends StatelessWidget {
             const Color(0xFFE76F51),
           ),
           _Indicador(
-            'Salário + reembolsos',
-            formatarMoeda(salario),
+            'Total a receber',
+            d[3].isEmpty ? 'Indisponível' : formatarMoeda(salario),
             Icons.payments_outlined,
             const Color(0xFF1976D2),
           ),
@@ -1194,17 +1194,12 @@ class _RoteiroSemanalState extends State<_RoteiroSemanal> {
       final rotas = s.data![0];
       final clientes = s.data![1];
       const dias = [
-        'Segunda e Quinta',
-        'Terça e Sexta',
-        'Quarta e Sexta',
-        'Quarta e Sábado',
         'Segunda',
         'Terça',
         'Quarta',
         'Quinta',
         'Sexta',
         'Sábado',
-        'Seg a Sábado',
       ];
       return Wrap(
         spacing: 12,

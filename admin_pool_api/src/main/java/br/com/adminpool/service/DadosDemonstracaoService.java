@@ -23,6 +23,7 @@ import br.com.adminpool.repository.ProdutoRepository;
 import br.com.adminpool.repository.UsuarioRepository;
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.YearMonth;
 import java.util.List;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
@@ -42,8 +43,10 @@ import org.springframework.transaction.annotation.Transactional;
 @Order(2)
 @ConditionalOnProperty(name = "app.demo.seed", havingValue = "true")
 public class DadosDemonstracaoService implements ApplicationRunner {
-    private static final LocalDate VENCIMENTO_ANTERIOR = LocalDate.of(2026, 10, 10);
-    private static final LocalDate VENCIMENTO_ATUAL = LocalDate.of(2026, 11, 10);
+    private static final YearMonth MES_ATUAL = YearMonth.now();
+    private static final YearMonth MES_ANTERIOR = MES_ATUAL.minusMonths(1);
+    private static final LocalDate VENCIMENTO_ANTERIOR = MES_ANTERIOR.atDay(10);
+    private static final LocalDate VENCIMENTO_ATUAL = MES_ATUAL.atDay(10);
     private static final BigDecimal DUZENTOS_CINQUENTA = new BigDecimal("250.00");
     private static final BigDecimal TREZENTOS = new BigDecimal("300.00");
 
@@ -77,52 +80,29 @@ public class DadosDemonstracaoService implements ApplicationRunner {
     @Override
     @Transactional
     public void run(ApplicationArguments args) {
-        limparBancoDemonstracao();
+        // Uma vez preparados os 20 clientes, respeita as edições feitas na demonstração.
+        long clientesExemplo = clientes.findAll().stream()
+                .map(Cliente::getNome)
+                .filter(nome -> nome != null && nome.matches("(?i)Cliente (?:[1-9]|1[0-9]|20)"))
+                .map(String::toLowerCase).distinct().count();
+        if (clientesExemplo == 20) return;
         prepararGestor();
         Funcionario colaborador1 = prepararColaborador1();
         Funcionario colaborador2 = prepararColaborador2();
         List<Produto> catalogo = prepararProdutos();
-        for (int numero = 1; numero <= 12; numero++) {
+        for (int numero = 1; numero <= 20; numero++) {
             BigDecimal mensalidade = numero <= 5 || numero == 11 ? DUZENTOS_CINQUENTA : TREZENTOS;
             Cliente cliente = obterOuCriarCliente(numero, mensalidade);
-            Piscina piscina = numero <= 10
-                    ? obterOuCriarPiscina(numero, cliente, mensalidade,
-                            numero <= 4 ? colaborador1 : numero <= 8 ? colaborador2 : null)
-                    : null;
-            criarPedidoSeNecessario(numero, cliente, piscina, numero <= 4 ? colaborador1
-                    : numero <= 8 ? colaborador2 : null, catalogo.get((numero - 1) % catalogo.size()));
-            criarCobrancaSeNecessario(cliente, piscina, "2026-10", VENCIMENTO_ANTERIOR,
+            Funcionario responsavel = numero <= 4 ? colaborador1
+                    : numero <= 8 ? colaborador2
+                    : numero <= 10 ? null : numero % 2 == 0 ? colaborador2 : colaborador1;
+            Piscina piscina = obterOuCriarPiscina(numero, cliente, mensalidade, responsavel);
+            criarPedidoSeNecessario(numero, cliente, piscina, responsavel, catalogo.get((numero - 1) % catalogo.size()));
+            criarCobrancaSeNecessario(cliente, piscina, MES_ANTERIOR.toString(), VENCIMENTO_ANTERIOR,
                     StatusCobranca.VENCIDO, mensalidade);
-            criarCobrancaSeNecessario(cliente, piscina, "2026-11", VENCIMENTO_ATUAL,
+            criarCobrancaSeNecessario(cliente, piscina, MES_ATUAL.toString(), VENCIMENTO_ATUAL,
                     StatusCobranca.PENDENTE, mensalidade);
         }
-    }
-
-    /**
-     * A demonstração tem uma base exclusiva. Reiniciá-la evita que cadastros
-     * reais ou exemplos antigos apareçam nas capturas do TCC.
-     */
-    private void limparBancoDemonstracao() {
-        jdbc.execute("""
-                TRUNCATE TABLE
-                    baixas_itens_cobranca,
-                    itens_cobranca,
-                    cobrancas_mensais,
-                    usos_cloro_emergencial,
-                    cloros_emergenciais,
-                    ordens_servico,
-                    pedidos_produto,
-                    roteiro_atendimentos,
-                    reembolsos_colaborador,
-                    vales_colaborador,
-                    registros_auditoria,
-                    piscinas,
-                    funcionarios,
-                    produtos,
-                    clientes,
-                    usuarios
-                RESTART IDENTITY CASCADE
-                """);
     }
 
     private void prepararGestor() {
@@ -256,7 +236,7 @@ public class DadosDemonstracaoService implements ApplicationRunner {
         pedido.setValorUnitario(produto.getPrecoVenda());
         pedido.setPrecoCompraUnitario(produto.getPrecoCompra());
         pedido.setDesconto(BigDecimal.ZERO);
-        pedido.setDataPedido(LocalDate.of(2026, 11, Math.min(numero + 1, 22)));
+        pedido.setDataPedido(MES_ATUAL.atDay(Math.min(numero + 1, MES_ATUAL.lengthOfMonth())));
         pedido.setStatus("SOLICITADO");
         pedido.setPagador(ResponsavelPagamento.CLIENTE);
         pedido.setFinanceiroLancado(false);
