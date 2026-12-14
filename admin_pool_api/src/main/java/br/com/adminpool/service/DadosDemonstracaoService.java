@@ -80,6 +80,11 @@ public class DadosDemonstracaoService implements ApplicationRunner {
     @Override
     @Transactional
     public void run(ApplicationArguments args) {
+        jdbc.execute("CREATE TABLE IF NOT EXISTS demo_ajustes_aplicados (nome VARCHAR(120) PRIMARY KEY)");
+        Integer ajustes = jdbc.queryForObject(
+                "SELECT COUNT(*) FROM demo_ajustes_aplicados WHERE nome = ?",
+                Integer.class, AcessosDemonstracaoService.MARCADOR);
+        if (ajustes != null && ajustes > 0) return;
         // Uma vez preparados os 20 clientes, respeita as edições feitas na demonstração.
         long clientesExemplo = clientes.findAll().stream()
                 .map(Cliente::getNome)
