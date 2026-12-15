@@ -132,7 +132,8 @@ public class SalarioController {
                     .filter(item -> item.getResponsavelReferencia() != null
                             && item.getResponsavelReferencia().getId().equals(funcionarioId)
                             && item.getStatus() != StatusItemCobranca.CANCELADO)
-                    .map(item -> linhaDaComissao(item.getCobranca().getCliente(), item.getValorOriginal()))
+                    .map(item -> linhaDaComissao(item.getCobranca().getCliente(), item.getValorOriginal(),
+                            nomesPiscinasDoResponsavel(item.getCobranca().getCliente(), funcionarioId)))
                     .toList();
             if (!fotografia.isEmpty()) return fotografia;
         }
@@ -146,16 +147,22 @@ public class SalarioController {
                     return primeiroVencimento == null || !primeiroVencimento.isAfter(mes.atEndOfMonth());
                 })
                 .map(piscina -> linhaDaComissao(piscina.getCliente(),
-                        piscina.getValorMensalidade() == null ? BigDecimal.ZERO : piscina.getValorMensalidade()))
+                        piscina.getValorMensalidade() == null ? BigDecimal.ZERO : piscina.getValorMensalidade(), piscina.getNome()))
                 .toList();
     }
 
-    private Map<String, Object> linhaDaComissao(Cliente cliente, BigDecimal valor) {
+    private String nomesPiscinasDoResponsavel(Cliente cliente, Long funcionarioId) {
+        return piscinas.findByClienteIdOrderByNome(cliente.getId()).stream()
+                .filter(piscina -> piscina.getResponsavel() != null
+                        && funcionarioId.equals(piscina.getResponsavel().getId()))
+                .map(br.com.adminpool.model.Piscina::getNome).collect(Collectors.joining(", "));
+    }
+
+    private Map<String, Object> linhaDaComissao(Cliente cliente, BigDecimal valor, String nomePiscinas) {
         Map<String, Object> item = new LinkedHashMap<>();
         item.put("id", cliente.getId());
         item.put("cliente", cliente.getNome());
-        item.put("piscina", piscinas.findByClienteIdOrderByNome(cliente.getId()).stream()
-                .map(br.com.adminpool.model.Piscina::getNome).collect(Collectors.joining(", ")));
+        item.put("piscina", nomePiscinas);
         item.put("valor", valor == null ? BigDecimal.ZERO : valor);
         return item;
     }
@@ -205,8 +212,7 @@ public class SalarioController {
                     BigDecimal proximo = valorDoClienteNoMes(funcionario, cliente, piscinasNoProximoMes, valoresProximos);
                     Map<String, Object> item = new LinkedHashMap<>();
                     item.put("cliente", cliente.getNome());
-                    item.put("piscinas", piscinas.findByClienteIdOrderByNome(cliente.getId()).stream()
-                            .map(br.com.adminpool.model.Piscina::getNome).collect(Collectors.joining(", ")));
+                    item.put("piscinas", nomesPiscinasDoResponsavel(cliente, funcionarioId));
                     item.put("valorAtual", atual);
                     item.put("valorProximo", proximo);
                     item.put("diferenca", proximo.subtract(atual));
