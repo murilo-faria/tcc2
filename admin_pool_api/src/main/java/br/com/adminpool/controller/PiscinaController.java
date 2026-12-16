@@ -43,7 +43,7 @@ public class PiscinaController {
 
     @GetMapping
     public List<Piscina> listar(Authentication auth) {
-        List<Piscina> lista = gestor(auth) ? piscinas.findAll()
+        List<Piscina> lista = gestor(auth) ? piscinas.findAllAtivas()
                 : piscinas.findByResponsavelUsuarioLoginIgnoreCaseOrderByNome(auth.getName());
         lista.forEach(piscina -> piscina.setQuantidadePiscinasDoCliente(
                 piscinas.countByClienteId(piscina.getCliente().getId())));
@@ -114,7 +114,7 @@ public class PiscinaController {
         return piscinas.save(piscina);
     }
     @DeleteMapping("/{id}")
-    public ResponseEntity<Void> excluir(@PathVariable Long id, Authentication auth) { if(!gestor(auth)) throw new org.springframework.security.access.AccessDeniedException("Apenas gestores podem excluir piscinas."); piscinas.deleteById(id); return ResponseEntity.noContent().build(); }
+    public ResponseEntity<Void> excluir(@PathVariable Long id, Authentication auth) { if(!gestor(auth)) throw new org.springframework.security.access.AccessDeniedException("Apenas gestores podem excluir piscinas."); Piscina piscina = piscinas.findById(id).orElseThrow(); piscina.setAtiva(false); piscinas.save(piscina); return ResponseEntity.noContent().build(); }
     private boolean gestor(Authentication a){return a.getAuthorities().stream().anyMatch(x->x.getAuthority().equals("ROLE_GESTOR"));}
     private BigDecimal medida(BigDecimal valor, String campo) {
         if (valor == null) return null;
