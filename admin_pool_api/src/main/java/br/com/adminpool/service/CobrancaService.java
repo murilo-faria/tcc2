@@ -164,7 +164,8 @@ public class CobrancaService {
                         baixa -> baixa.getGrupoPagamento() == null ? "baixa-" + baixa.getId() : baixa.getGrupoPagamento(),
                         LinkedHashMap::new, java.util.stream.Collectors.toList()));
         Set<String> gruposParciais = porGrupo.entrySet().stream()
-                .filter(entry -> pagamentoFoiParcial(entry, baixasCliente))
+                .filter(entry -> entry.getKey().startsWith("PARCIAL:") || entry.getValue().stream().anyMatch(baixa ->
+                        baixa.getItem().getStatus() != StatusItemCobranca.PAGO))
                 .map(Map.Entry::getKey).collect(java.util.stream.Collectors.toSet());
         Set<Long> itensDeAbatesParciais = porGrupo.entrySet().stream()
                 .filter(entry -> gruposParciais.contains(entry.getKey()))
@@ -596,7 +597,7 @@ public class CobrancaService {
         if (itemIds == null || itemIds.isEmpty()) {
             throw new IllegalArgumentException("Selecione pelo menos um item.");
         }
-        String grupo = UUID.randomUUID().toString();
+        String grupo = "PARCIAL:" + UUID.randomUUID();
         for (Long itemId : itemIds) {
             ItemCobranca item = itens.findById(itemId).orElseThrow();
             BigDecimal saldo = item.getSaldoPendente();
@@ -639,7 +640,7 @@ public class CobrancaService {
         validarValorBaixa(valor, total);
 
         BigDecimal restantePagamento = valor;
-        String grupo = (valor.compareTo(total) < 0 ? "PARCIAL_CLIENTE:" : "") + UUID.randomUUID();
+        String grupo = UUID.randomUUID().toString();
         for (ItemCobranca item : pendentes) {
             if (restantePagamento.compareTo(BigDecimal.ZERO) <= 0) {
                 break;
@@ -826,25 +827,6 @@ public class CobrancaService {
                 item.getReferencia(), item.getVencimento(), dataExibicao,
                 item.getSaldoPendente(), item.getValorPago(), item.getStatus().name(), item.isAtrasado(), false,
                 item.getTipo(), item.getOrigemId(), item.getDataLancamento(), item.getObservacao());
-    }
-
-    private boolean pagamentoFoiParcial(Map.Entry<String, List<BaixaItemCobranca>> grupo,
-                                         List<BaixaItemCobranca> historico) {
-        if (grupo.getKey().startsWith("PARCIAL_CLIENTE:")) return true;
-        for (BaixaItemCobranca baixa : grupo.getValue()) {
-            BigDecimal anterior = historico.stream()
-                    .filter(outra -> outra.getItem().getId().equals(baixa.getItem().getId()))
-                    .filter(outra -> !grupo.getValue().contains(outra))
-                    .filter(outra -> outra.getDataPagamento().isBefore(baixa.getDataPagamento())
-                            || (outra.getDataPagamento().equals(baixa.getDataPagamento())
-                            && outra.getId().compareTo(baixa.getId()) < 0))
-                    .map(BaixaItemCobranca::getValor).reduce(BigDecimal.ZERO, BigDecimal::add);
-            BigDecimal nesteGrupo = grupo.getValue().stream()
-                    .filter(outra -> outra.getItem().getId().equals(baixa.getItem().getId()))
-                    .map(BaixaItemCobranca::getValor).reduce(BigDecimal.ZERO, BigDecimal::add);
-            if (anterior.add(nesteGrupo).compareTo(baixa.getItem().getValorOriginal()) < 0) return true;
-        }
-        return false;
     }
 
     private LinhaHistoricoCobranca linhaDoPagamento(Map.Entry<String, List<BaixaItemCobranca>> grupo,

@@ -500,7 +500,7 @@ class _PiscinasPageState extends State<_PiscinasPage> {
       context: context,
       builder: (_) => AlertDialog(
         title: const Text('Excluir piscina?'),
-        content: Text('Remover ${p['nome']} das piscinas ativas? O histórico vinculado será mantido.'),
+        content: Text('Excluir ${p['nome']}?'),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
@@ -517,11 +517,6 @@ class _PiscinasPageState extends State<_PiscinasPage> {
       final r = await apiService.delete('/api/piscinas/${p['id']}');
       if (r.statusCode >= 200 && r.statusCode < 300)
         setState(() => dados = carregar());
-      else if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Não foi possível remover a piscina. Tente novamente.')),
-        );
-      }
     }
   }
 

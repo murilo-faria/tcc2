@@ -10,7 +10,6 @@ public class Piscina {
     @Id @GeneratedValue(strategy = GenerationType.IDENTITY) private Long id;
     @ManyToOne(optional = false) @JoinColumn(name = "cliente_id") private Cliente cliente;
     @Column(nullable = false) private String nome;
-    private Boolean ativa = true;
     private String tipo;
     private Integer volumeLitros;
     @Column(precision = 10, scale = 2) private BigDecimal comprimento;
@@ -27,7 +26,6 @@ public class Piscina {
     public Long getId(){return id;} public void setId(Long v){id=v;}
     public Cliente getCliente(){return cliente;} public void setCliente(Cliente v){cliente=v;}
     public String getNome(){return nome;} public void setNome(String v){nome=v;}
-    public boolean isAtiva(){return !Boolean.FALSE.equals(ativa);} public void setAtiva(boolean v){ativa=v;}
     public String getTipo(){return tipo;} public void setTipo(String v){tipo=v;}
     public Integer getVolumeLitros(){return volumeLitros;} public void setVolumeLitros(Integer v){volumeLitros=v;}
     public BigDecimal getComprimento(){return comprimento;} public void setComprimento(BigDecimal v){comprimento=v;}
