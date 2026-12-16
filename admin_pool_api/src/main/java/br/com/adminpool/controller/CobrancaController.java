@@ -130,9 +130,11 @@ public class CobrancaController {
     @GetMapping(value = "/clientes/{clienteId}/historico.pdf", produces = "application/pdf")
     public ResponseEntity<byte[]> historicoClientePdf(@PathVariable Long clienteId,
                                                        @RequestParam(defaultValue = "true") boolean pendentes,
-                                                       @RequestParam(defaultValue = "true") boolean pagos) {
+                                                       @RequestParam(defaultValue = "true") boolean pagos,
+                                                       @RequestParam(required = false) List<Long> itemIds) {
         var cliente = clientes.findById(clienteId).orElseThrow();
         var linhas = cobrancaService.listarHistoricoCliente(clienteId, pendentes, pagos).stream()
+                .filter(item -> itemIds == null || (!item.registroPagamento() && itemIds.contains(item.id())))
                 .map(item -> new LinhaRelatorioPdf(cliente.getNome(),
                         descricaoDoHistorico(item), item.data().toString(),
                         item.registroPagamento() ? item.valorPago()
@@ -141,7 +143,7 @@ public class CobrancaController {
         return ResponseEntity.ok()
                 .header("Content-Disposition", "attachment; filename=historico-" + clienteId + ".pdf")
                 .body(relatorios.gerar("Histórico de cobranças - " + cliente.getNome(),
-                        descricaoFiltrosHistorico(pendentes, pagos), linhas));
+                        itemIds == null ? descricaoFiltrosHistorico(pendentes, pagos) : "Itens selecionados", linhas));
     }
 
     /** Identifica no PDF se o pedido cobrado era uma capa ou um produto comum. */

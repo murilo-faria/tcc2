@@ -997,8 +997,10 @@ class _PainelCobrancaClienteState extends State<_PainelCobrancaCliente> {
   }
 
   Future<void> _gerarHistoricoPdf() async {
+    if (_selecionados.isEmpty) return;
+    final ids = _selecionados.join(',');
     final resposta = await apiService.get(
-      '/api/cobrancas/clientes/$clienteId/historico.pdf?pendentes=$_mostrarPendentes&pagos=$_mostrarPagos',
+      '/api/cobrancas/clientes/$clienteId/historico.pdf?pendentes=$_mostrarPendentes&pagos=$_mostrarPagos&itemIds=$ids',
     );
     if (resposta.statusCode == 200) {
       abrirPdf(resposta, 'historico-${widget.cliente['clienteNome']}.pdf');
@@ -1086,7 +1088,7 @@ class _PainelCobrancaClienteState extends State<_PainelCobrancaCliente> {
                   label: const Text('Baixa parcial selecionada'),
                 ),
                 OutlinedButton.icon(
-                  onPressed: _gerarHistoricoPdf,
+                  onPressed: _selecionados.isEmpty ? null : _gerarHistoricoPdf,
                   icon: const Icon(Icons.picture_as_pdf_outlined),
                   label: const Text('Gerar PDF'),
                 ),
