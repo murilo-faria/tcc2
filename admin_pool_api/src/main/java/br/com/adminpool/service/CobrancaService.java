@@ -251,16 +251,25 @@ public class CobrancaService {
                 .orElseGet(() -> criarCobranca(cliente, mes));
     }
 
-    /** Não altera uma cobrança ou mensalidade já existente ao reativar. */
+    /** Impede duplicidade, mas permite recuperar uma mensalidade cancelada sem pagamentos. */
     public void validarReativacao(Cliente cliente, LocalDate vencimento) {
         YearMonth mes = YearMonth.from(vencimento);
         cobrancas.findByClienteIdAndReferencia(cliente.getId(), mes.toString()).ifPresent(cobranca -> {
-            boolean temMensalidade = !itens.findByCobrancaIdAndTipo(cobranca.getId(),
-                    TipoLancamentoCobranca.MENSALIDADE).isEmpty();
-            if (temMensalidade || !vencimento.equals(cobranca.getVencimento())) {
+            var mensalidades = itens.findByCobrancaIdAndTipo(cobranca.getId(), TipoLancamentoCobranca.MENSALIDADE);
+            boolean bloqueada = mensalidades.stream().anyMatch(item ->
+                    item.getStatus() != StatusItemCobranca.CANCELADO
+                    || (item.getValorPago() != null && item.getValorPago().signum() > 0)
+                    || !baixas.findByItemIdOrderByDataPagamentoDesc(item.getId()).isEmpty());
+            if (mensalidades.size() > 1 || bloqueada) {
                 throw new org.springframework.web.server.ResponseStatusException(
                         org.springframework.http.HttpStatus.CONFLICT,
-                        "Já existe cobrança para este mês. Confira o histórico e escolha outra data.");
+                        "Já existe mensalidade neste mês. Confira o histórico antes de reativar.");
+            }
+            if (!vencimento.equals(cobranca.getVencimento()) && cobranca.getItens().stream()
+                    .anyMatch(item -> item.getTipo() != TipoLancamentoCobranca.MENSALIDADE)) {
+                throw new org.springframework.web.server.ResponseStatusException(
+                        org.springframework.http.HttpStatus.CONFLICT,
+                        "Já existem outros lançamentos neste mês com outro vencimento. Confira a cobrança.");
             }
         });
     }
@@ -269,7 +278,24 @@ public class CobrancaService {
         YearMonth mes = YearMonth.from(vencimento);
         if (mes.equals(YearMonth.now(ZoneId.of("America/Sao_Paulo")))) {
             CobrancaMensal cobranca = gerar(cliente, mes);
-            garantirMensalidade(cobranca, cliente);
+            cobranca.setVencimento(vencimento);
+            cobrancas.save(cobranca);
+            var mensalidades = itens.findByCobrancaIdAndTipo(cobranca.getId(), TipoLancamentoCobranca.MENSALIDADE);
+            if (mensalidades.isEmpty()) {
+                itens.save(novaMensalidade(cobranca, cliente, valorMensalidadeDasPiscinas(cliente)));
+            } else {
+                ItemCobranca anterior = mensalidades.getFirst();
+                ItemCobranca nova = novaMensalidade(cobranca, cliente, valorMensalidadeDasPiscinas(cliente));
+                anterior.setResponsavelReferencia(nova.getResponsavelReferencia());
+                anterior.setValorOriginal(nova.getValorOriginal());
+                anterior.setValorPago(BigDecimal.ZERO);
+                anterior.setDataLancamento(vencimento);
+                anterior.setDataUltimoPagamento(null);
+                anterior.setObservacao(null);
+                anterior.setStatus(StatusItemCobranca.PENDENTE);
+                itens.save(anterior);
+            }
+            recalcular(cobranca);
         }
     }
 

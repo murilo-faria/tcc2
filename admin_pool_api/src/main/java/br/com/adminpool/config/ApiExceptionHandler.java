@@ -17,6 +17,11 @@ public class ApiExceptionHandler {
         return ResponseEntity.badRequest().body(Map.of("message", erro.getMessage()));
     }
 
+    @ExceptionHandler(org.springframework.web.server.ResponseStatusException.class)
+    public ResponseEntity<Map<String, String>> status(org.springframework.web.server.ResponseStatusException erro) {
+        return ResponseEntity.status(erro.getStatusCode()).body(Map.of("message", erro.getReason()));
+    }
+
     @ExceptionHandler(DataIntegrityViolationException.class)
     public ResponseEntity<Map<String, String>> vinculoImpedido(DataIntegrityViolationException erro) {
         return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of(
