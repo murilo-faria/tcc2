@@ -126,28 +126,26 @@ public class SalarioController {
             throw new org.springframework.security.access.AccessDeniedException("Apenas gestores podem ver a composição da comissão.");
         }
         YearMonth mes = referencia == null || referencia.isBlank() ? YearMonth.now() : YearMonth.parse(referencia);
-        if (!mes.isAfter(YearMonth.now())) {
-            Map<Long, ItemCobranca> mensalidades = itensMensalidadePorCliente(mes);
-            List<Map<String, Object>> fotografia = mensalidades.values().stream()
+        boolean mesAtualOuPassado = !mes.isAfter(YearMonth.now());
+        Map<Long, ItemCobranca> mensalidades = itensMensalidadePorCliente(mes);
+        Map<Long, BigDecimal> valores = mensalidadesPorCliente(mes);
+        var piscinasDoFuncionario = piscinas.findByResponsavelId(funcionarioId).stream()
+                .filter(piscina -> elegivelNoMes(piscina.getCliente(), mes)).toList();
+        Map<Long, Map<String, Object>> linhas = new LinkedHashMap<>();
+        if (mesAtualOuPassado) {
+            mensalidades.values().stream()
                     .filter(item -> item.getResponsavelReferencia() != null
                             && item.getResponsavelReferencia().getId().equals(funcionarioId)
                             && item.getStatus() != StatusItemCobranca.CANCELADO)
-                    .map(item -> linhaDaComissao(item.getCobranca().getCliente(), item.getValorOriginal()))
-                    .toList();
-            if (!fotografia.isEmpty()) return fotografia;
+                    .forEach(item -> linhas.put(item.getCobranca().getCliente().getId(),
+                            linhaDaComissao(item.getCobranca().getCliente(), item.getValorOriginal())));
         }
-        return piscinas.findByResponsavelId(funcionarioId).stream()
-                .filter(piscina -> {
-                    Cliente cliente = piscina.getCliente();
-                    if (!cliente.isAtivo()) {
-                        return false;
-                    }
-                    LocalDate primeiroVencimento = cliente.getPrimeiroVencimento();
-                    return primeiroVencimento == null || !primeiroVencimento.isAfter(mes.atEndOfMonth());
-                })
-                .map(piscina -> linhaDaComissao(piscina.getCliente(),
-                        piscina.getValorMensalidade() == null ? BigDecimal.ZERO : piscina.getValorMensalidade()))
-                .toList();
+        piscinasDoFuncionario.stream().map(piscina -> piscina.getCliente()).distinct()
+                .filter(cliente -> !mesAtualOuPassado || !mensalidades.containsKey(cliente.getId())
+                        || mensalidades.get(cliente.getId()).getResponsavelReferencia() == null)
+                .forEach(cliente -> linhas.put(cliente.getId(), linhaDaComissao(cliente,
+                        valorDoClienteNoMes(funcionario, cliente, piscinasDoFuncionario, valores))));
+        return List.copyOf(linhas.values());
     }
 
     private Map<String, Object> linhaDaComissao(Cliente cliente, BigDecimal valor) {

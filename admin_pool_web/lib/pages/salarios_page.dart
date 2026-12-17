@@ -763,7 +763,18 @@ class _DialogoReembolsosState extends State<_DialogoReembolsos> {
     if (resposta.statusCode != 200) {
       throw Exception('Não foi possível carregar a composição da comissão.');
     }
-    return jsonDecode(resposta.body) as List<dynamic>;
+    final piscinas = jsonDecode(resposta.body) as List<dynamic>;
+    String chave(dynamic item) {
+      var nome = (item['cliente'] ?? '').toString().toLowerCase().trim();
+      const acentuadas = 'áàâãäéèêëíìîïóòôõöúùûüç';
+      const simples = 'aaaaaeeeeiiiiooooouuuuc';
+      for (var i = 0; i < acentuadas.length; i++) {
+        nome = nome.replaceAll(acentuadas[i], simples[i]);
+      }
+      return nome;
+    }
+    piscinas.sort((a, b) => chave(a).compareTo(chave(b)));
+    return piscinas;
   }
 
   Future<List<dynamic>> _carregar() async {
