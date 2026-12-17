@@ -251,6 +251,28 @@ public class CobrancaService {
                 .orElseGet(() -> criarCobranca(cliente, mes));
     }
 
+    /** Não altera uma cobrança ou mensalidade já existente ao reativar. */
+    public void validarReativacao(Cliente cliente, LocalDate vencimento) {
+        YearMonth mes = YearMonth.from(vencimento);
+        cobrancas.findByClienteIdAndReferencia(cliente.getId(), mes.toString()).ifPresent(cobranca -> {
+            boolean temMensalidade = !itens.findByCobrancaIdAndTipo(cobranca.getId(),
+                    TipoLancamentoCobranca.MENSALIDADE).isEmpty();
+            if (temMensalidade || !vencimento.equals(cobranca.getVencimento())) {
+                throw new org.springframework.web.server.ResponseStatusException(
+                        org.springframework.http.HttpStatus.CONFLICT,
+                        "Já existe cobrança para este mês. Confira o histórico e escolha outra data.");
+            }
+        });
+    }
+
+    public void gerarMensalidadeNaReativacao(Cliente cliente, LocalDate vencimento) {
+        YearMonth mes = YearMonth.from(vencimento);
+        if (mes.equals(YearMonth.now(ZoneId.of("America/Sao_Paulo")))) {
+            CobrancaMensal cobranca = gerar(cliente, mes);
+            garantirMensalidade(cobranca, cliente);
+        }
+    }
+
     @Transactional
     public List<CobrancaMensal> gerarMesAtual() {
         return gerarMes(YearMonth.now());

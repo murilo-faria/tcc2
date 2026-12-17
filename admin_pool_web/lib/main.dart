@@ -1644,34 +1644,66 @@ class _ListaClientesState extends State<_ListaClientes> {
   Future<void> alternarAtivo(Map<String, dynamic> cliente) async {
     final estaAtivo = cliente['ativo'] != false;
     final proximoAtivo = !estaAtivo;
-    final proximoVencimento = DateTime.now().add(const Duration(days: 30));
-    final dataFormatada =
-        '${proximoVencimento.day.toString().padLeft(2, '0')}/${proximoVencimento.month.toString().padLeft(2, '0')}/${proximoVencimento.year}';
+    var proximoVencimento = DateTime.now().add(const Duration(days: 30));
+    String formatarVencimento(DateTime data) =>
+        '${data.day.toString().padLeft(2, '0')}/${data.month.toString().padLeft(2, '0')}/${data.year}';
     final confirmou = await showDialog<bool>(
       context: context,
-      builder: (contexto) => AlertDialog(
-        title: Text(proximoAtivo ? 'Reativar cliente?' : 'Inativar cliente?'),
-        content: Text(
-          proximoAtivo
-              ? 'A próxima mensalidade de ${cliente['nome']} vencerá em $dataFormatada. Os próximos vencimentos passarão a ser todo dia ${proximoVencimento.day}.'
-              : 'Não serão geradas novas mensalidades para ${cliente['nome']} enquanto ele estiver inativo. As cobranças já existentes serão mantidas.',
+      builder: (contexto) => StatefulBuilder(
+        builder: (contexto, atualizarDialogo) => AlertDialog(
+          title: Text(proximoAtivo ? 'Reativar cliente?' : 'Inativar cliente?'),
+          content: proximoAtivo
+              ? Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Escolha o primeiro vencimento de ${cliente['nome']}:'),
+                    const SizedBox(height: 8),
+                    OutlinedButton.icon(
+                      icon: const Icon(Icons.calendar_today),
+                      label: Text(formatarVencimento(proximoVencimento)),
+                      onPressed: () async {
+                        final agora = DateTime.now();
+                        final hoje = DateTime(agora.year, agora.month, agora.day);
+                        final escolhida = await showDatePicker(
+                          context: contexto,
+                          initialDate: proximoVencimento,
+                          firstDate: DateTime(hoje.year, hoje.month, 1),
+                          lastDate: hoje.add(const Duration(days: 1095)),
+                        );
+                        if (escolhida != null) {
+                          atualizarDialogo(() => proximoVencimento = escolhida);
+                        }
+                      },
+                    ),
+                    const SizedBox(height: 8),
+                    Text('Os próximos vencimentos serão no dia ${proximoVencimento.day} de cada mês.'),
+                    if (proximoVencimento.isBefore(DateUtils.dateOnly(DateTime.now())))
+                      const Text('A data já passou. A mensalidade poderá aparecer como atrasada.'),
+                  ],
+                )
+              : Text('Não serão geradas novas mensalidades para ${cliente['nome']} enquanto ele estiver inativo. As cobranças já existentes serão mantidas.'),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(contexto, false),
+              child: const Text('Cancelar'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(contexto, true),
+              child: Text(proximoAtivo ? 'Reativar' : 'Inativar'),
+            ),
+          ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(contexto, false),
-            child: const Text('Cancelar'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(contexto, true),
-            child: Text(proximoAtivo ? 'Reativar' : 'Inativar'),
-          ),
-        ],
       ),
     );
     if (confirmou != true || !mounted) return;
     final resposta = await apiService.put(
       '/api/clientes/${cliente['id']}/ativo',
-      body: {'ativo': proximoAtivo},
+      body: {
+        'ativo': proximoAtivo,
+        if (proximoAtivo)
+          'primeiroVencimento': '${proximoVencimento.year}-${proximoVencimento.month.toString().padLeft(2, '0')}-${proximoVencimento.day.toString().padLeft(2, '0')}',
+      },
     );
     if (resposta.statusCode >= 200 && resposta.statusCode < 300) {
       atualizacaoClientes.value++;
@@ -1683,7 +1715,7 @@ class _ListaClientesState extends State<_ListaClientes> {
             content: Text(
               estaAtivo
                   ? 'Cliente inativado. Não haverá nova mensalidade.'
-                  : 'Cliente reativado. Próximo vencimento: $dataFormatada.',
+                  : 'Cliente reativado. Próximo vencimento: ${formatarVencimento(proximoVencimento)}.',
             ),
           ),
         );
@@ -1692,7 +1724,9 @@ class _ListaClientesState extends State<_ListaClientes> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            'Não foi possível alterar o cliente (${resposta.statusCode}).',
+            resposta.statusCode == 409
+                ? 'Já existe cobrança para esse mês. Confira o histórico e escolha outra data.'
+                : 'Não foi possível alterar o cliente (${resposta.statusCode}).',
           ),
         ),
       );

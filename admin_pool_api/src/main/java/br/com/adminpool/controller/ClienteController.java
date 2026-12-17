@@ -172,6 +172,7 @@ public class ClienteController {
     }
 
     @PutMapping("/{id}/ativo")
+    @Transactional
     public Cliente alterarAtivo(@PathVariable Long id,
                                 @RequestBody AlterarStatusClienteRequest requisicao,
                                 Authentication auth) {
@@ -182,16 +183,24 @@ public class ClienteController {
         if (!requisicao.ativo() && cliente.isAtivo()) {
             cobrancas.congelarResponsavelDaMensalidadeAtual(cliente, null);
         }
-        cliente.setAtivo(requisicao.ativo());
-        if (requisicao.ativo()) {
-            // A volta do cliente reinicia o ciclo: a primeira mensalidade é em 30 dias
-            // e este dia passa a ser a referência dos próximos vencimentos.
-            LocalDate novoVencimento = LocalDate.now().plusDays(30);
+        if (requisicao.ativo() && !cliente.isAtivo()) {
+            LocalDate hoje = LocalDate.now(java.time.ZoneId.of("America/Sao_Paulo"));
+            LocalDate novoVencimento = requisicao.primeiroVencimento() == null
+                    ? hoje.plusDays(30) : requisicao.primeiroVencimento();
+            if (novoVencimento.isBefore(hoje.withDayOfMonth(1))) {
+                throw new org.springframework.web.server.ResponseStatusException(HttpStatus.BAD_REQUEST,
+                        "Escolha uma data deste mês ou futura para o primeiro vencimento.");
+            }
+            cobrancas.validarReativacao(cliente, novoVencimento);
+            cliente.setAtivo(true);
             cliente.setPrimeiroVencimento(novoVencimento);
             cliente.setDiaVencimento(novoVencimento.getDayOfMonth());
             cliente.setDataInativacao(null);
-        } else {
-            cliente.setDataInativacao(LocalDate.now());
+            clientes.save(cliente);
+            cobrancas.gerarMensalidadeNaReativacao(cliente, novoVencimento);
+        } else if (!requisicao.ativo() && cliente.isAtivo()) {
+            cliente.setAtivo(false);
+            cliente.setDataInativacao(LocalDate.now(java.time.ZoneId.of("America/Sao_Paulo")));
         }
         return clientes.save(cliente);
     }
